@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Henley Cooke answers</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=2">
+<style>
+  body { padding-bottom: 80px; }
+  .bar { position: sticky; top: 0; z-index: 2; background: var(--tape); }
+  .bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding-block: 16px; }
+  .bar h1 { font-size: 1.875rem; line-height: 1.1; margin-right: auto; }
+  .bar button { min-height: 44px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+  .bar p { font-variant-numeric: tabular-nums; }
+  main h2 { font-size: 2.25rem; line-height: 1.1; margin: 64px 0 18px; }
+  main dl > div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px 48px; padding-block: 16px; border-top: 1px solid var(--rule); }
+  main dt { color: var(--ink-soft); }
+  main dd { white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; }
+  main time { display: block; font-weight: 400; font-size: .9375rem; color: var(--ink-soft); }
+  .empty dd { font-weight: 400; color: var(--ink-soft); }
+  .new { background: #fbe6eb; box-shadow: -16px 0 0 #fbe6eb, 16px 0 0 #fbe6eb; }
+  @media (max-width: 700px) { main dl > div { grid-template-columns: 1fr; } }
+  @media print { .bar { position: static; } .bar button { display: none; } .empty { display: none !important; } body { font-size: 11pt; } }
+</style>
+</head>
+<body>
+<div class="bar"><div class="wrap"><h1>Henley Cooke answers</h1><p id="sum" role="status">Opening</p><button type="button" id="copy">Copy all</button><button type="button" id="print">Print or save as PDF</button></div></div>
+<main class="wrap" id="list"></main>
+<script type="module">
+import { GROUPS, ALL } from './questions.js?v=2';
+import { store } from './store.js?v=2';
+const list = document.querySelector('#list'), sum = document.querySelector('#sum');
+const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const el = (t, p = {}, ...k) => { const n = Object.assign(document.createElement(t), p); n.append(...k.filter(Boolean)); return n; };
+let seen = null, latest = {};
+const read = q => {
+  const a = latest[q.id], n = latest[q.id + '_note'];
+  const text = [a?.v?.replaceAll(' | ', '\n'), n?.v && `${q.note} ${n.v}`].filter(s => s?.trim()).join('\n');
+  return { text, t: Math.max(a?.t || 0, n?.t || 0) };
+};
+store.live(data => {
+  if (!data) { sum.textContent = 'This link does not open any answers. Check that you have the full private link.'; list.replaceChildren(); return; }
+  latest = data.answers || {};
+  const done = ALL.filter(q => read(q).text).length;
+  sum.textContent = `${done} of ${ALL.length} answered${data.finished ? `, marked finished ${when(data.finished)}` : ''}`;
+  const now = new Map(ALL.map(q => [q.id, read(q).text]));
+  list.replaceChildren(...GROUPS.flatMap(g => [el('h2', { textContent: g.title }), el('dl', {}, ...g.questions.map(q => {
+    const { text, t } = read(q);
+    const row = el('div', { className: text ? '' : 'empty' }, el('dt', { textContent: q.q }), el('dd', { textContent: text || 'No answer yet' }, text && el('time', { textContent: when(t) })));
+    if (seen && text && seen.get(q.id) !== text) row.classList.add('new');
+    return row;
+  }))]));
+  seen = now;
+});
+document.querySelector('#print').addEventListener('click', () => print());
+document.querySelector('#copy').addEventListener('click', async e => {
+  const text = GROUPS.map(g => `${g.title}\n\n` + g.questions.map(q => `${q.q}\n${read(q).text || 'No answer yet'}`).join('\n\n')).join('\n\n\n');
+  await navigator.clipboard.writeText(text);
+  e.target.textContent = 'Copied'; setTimeout(() => { e.target.textContent = 'Copy all'; }, 1600);
+});
+</script>
+</body>
+</html>
